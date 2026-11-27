@@ -1,12 +1,23 @@
 from pathlib import Path
 
+import sqlite3
+from contextlib import asynccontextmanager
+from fastapi.concurrency import run_in_threadpool
+from storage import init_db, save_scan
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from defusedxml.ElementTree import fromstring, ParseError
 from defusedxml.common import DefusedXmlException
 from ipaddress import ip_address
 
-app = FastAPI()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await run_in_threadpool(init_db)
+    yield
+app = FastAPI(lifespan=lifespan)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -101,8 +112,8 @@ def extract_hosts(root):
         })
     return hosts
 
-@app.post("/api/scans/preview")
-async def preview_scan(request: Request):
+@app.post("/api/scans", status_code=201)
+async def import_scan(request: Request):
     body = bytearray()
     async for chunk in request.stream():
         if len(body) + len(chunk) > MAX_SCAN_BYTES:
@@ -138,9 +149,18 @@ async def preview_scan(request: Request):
             detail="Expected an Nmap XML file."
         )
     hosts = extract_hosts(root)
-    return{
-           "status": "parsed",
-           "received_bytes": len(body),
-           "host_count": len(hosts),
-              "hosts": hosts
-        }
+    try:
+        scan_id = await run_in_threadpool(save_scan, hosts)
+    except sqlite3.Error as Error:
+        raise HTTPException(
+            status_code=503,
+            detail="The scan could not be saved. Try again"
+        ) from Error
+        
+    return {
+        "status": "saved",
+        "scan_id": scan_id,
+        "received_bytes": len(body),
+        "host_count": len(hosts),
+        "hosts": hosts
+    }
