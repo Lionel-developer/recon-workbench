@@ -185,22 +185,27 @@ async def get_scans(
     
 @app.get("/api/scans/{scan_id}")
 async def get_scan_details(
-    scan_id: int = ApiPath(ge=1, le=2**63-1)
+    scan_id: int = ApiPath(ge=1, le=2**63 - 1)
 ):
     try:
         scan = await run_in_threadpool(get_scan, scan_id)
+
     except sqlite3.Error as error:
         raise HTTPException(
-            status_code = 503,
-            detail="The saved scan could not be loaded"
+            status_code=503,
+            detail="The saved scan could not be loaded."
         ) from error
+
     except JSONDecodeError as error:
         raise HTTPException(
-            status_code=404,
-            detail="Scan not found."
-        )
+            status_code=500,
+            detail="The saved scan contains unreadable data."
+        ) from error
+
     if scan is None:
         raise HTTPException(
             status_code=404,
             detail="Scan not found."
         )
+
+    return scan

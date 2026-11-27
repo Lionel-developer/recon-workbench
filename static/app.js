@@ -165,3 +165,53 @@ async function loadHistory(){
     }
 }
 loadHistoryButton.addEventListener("click", loadHistory);
+
+const openScanButton = document.querySelector("#open-scan");
+async function openSavedScan(){
+    const scanId = historySelect.value;
+
+    if(!scanId){
+        historyStatus.textContent="Choose a saved scan first";
+        return;
+    }
+    if (uploadButton.disabled){
+        historyStatus.textContent="Wait for the current operation to finish.";
+        return;
+    }
+    openScanButton.disabled=true;
+    loadHistoryButton.disabled=true;
+    historySelect.disabled=true;
+    uploadButton.disabled=true;
+
+    resultsPanel.hidden=true;
+    resultsBody.replaceChildren();
+    historyStatus.textContent=`Opening scan #${scanId}...`;
+
+    try{
+        const response = await fetch(
+            `/api/scans/${encodeURIComponent(scanId)}`,
+            {cache: "no-store"}
+        );
+
+        const data = await response.json();
+
+        if(!response.ok){
+            throw new Error(
+                `HTTP ${response.status}:${data.detail || "Could not open scan"}`
+            );
+
+        }
+        renderResults(data.hosts);
+
+        historyStatus.textContent = `Opened scan #${data.id}. Host records: ${data.host_count}.`;
+        uploadStatus.textContent=`Viewing saved scan #${data.id}.`;
+    }catch(error){
+        historyStatus.textContent=`Could not open scan ${error.message}`;
+    }finally{
+        openScanButton.disabled=false;
+        loadHistoryButton.disabled=false;
+        historySelect.disabled=false;
+        uploadButton.disabled=false;
+    }
+}
+openScanButton.addEventListener("click", openSavedScan)
