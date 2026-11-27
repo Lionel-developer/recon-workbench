@@ -3,9 +3,12 @@ from pathlib import Path
 import sqlite3
 from contextlib import asynccontextmanager
 from fastapi.concurrency import run_in_threadpool
-from storage import init_db, save_scan
+from storage import init_db, save_scan, list_scans, get_scan
 
-from fastapi import FastAPI, HTTPException, Request
+from json import JSONDecodeError
+from fastapi import Path as ApiPath
+
+from fastapi import FastAPI, HTTPException, Request, Query
 from fastapi.staticfiles import StaticFiles
 from defusedxml.ElementTree import fromstring, ParseError
 from defusedxml.common import DefusedXmlException
@@ -164,3 +167,40 @@ async def import_scan(request: Request):
         "host_count": len(hosts),
         "hosts": hosts
     }
+@app.get("/api/scans")
+async def get_scans(
+    limit:int=Query(default=20, ge=1, le=100)
+    ):
+    try:
+        scans = await run_in_threadpool(list_scans, limit)
+    except sqlite3.Error as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Saved scans could not be loaded. Try again."
+        ) from error
+    return{
+            "scans":scans,
+            "returned": len(scans)
+        }
+    
+@app.get("/api/scans/{scan_id}")
+async def get_scan_details(
+    scan_id: int = ApiPath(ge=1, le=2**63-1)
+):
+    try:
+        scan = await run_in_threadpool(get_scan, scan_id)
+    except sqlite3.Error as error:
+        raise HTTPException(
+            status_code = 503,
+            detail="The saved scan could not be loaded"
+        ) from error
+    except JSONDecodeError as error:
+        raise HTTPException(
+            status_code=404,
+            detail="Scan not found."
+        )
+    if scan is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Scan not found."
+        )

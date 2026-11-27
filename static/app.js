@@ -58,7 +58,7 @@ uploadButton.addEventListener("click", async ()=> {
     uploadButton.disabled = true;
     uploadStatus.textContent = "Uploading scan...";
     try {
-        const response = await fetch("/api/scans/preview", {
+        const response = await fetch("/api/scans", {
             method: "POST",
             headers: {
                 "Content-Type": "application/xml"
@@ -117,3 +117,51 @@ function renderResults(hosts){
     resultsBody.replaceChildren(fragment);
     resultsPanel.hidden = false;
 }
+
+const loadHistoryButton = document.querySelector('#load-history');
+const historySelect = document.querySelector("#saved-scans");
+const historyStatus = document.querySelector('#history-status')
+
+async function loadHistory(){
+    loadHistoryButton.disabled=true;
+    historySelect.disabled=true;
+    historySelect.replaceChildren();
+    historyStatus.textContent="Loading saved scans...";
+
+    try {
+        const response = await fetch("/api/scans?limit=20",{
+            cache: "no-store"
+        });
+        const data = await response.json();
+
+        if(!response.ok){
+            throw new Error(
+                `HTTP ${response.status}: ${data.detail || "History unavailable"}`
+            );
+        }
+
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent=data.scans.length>0
+        ? "Choose a saved scan"
+        : "No saved scans";
+
+        historySelect.appendChild(placeholder);
+        for(const scan of data.scans){
+            const option = document.createElement("option");
+            const savedAt = new Date(scan.created_at).toLocaleString();
+
+            option.value = String(scan.id);
+            option.textContent = `#${scan.id} | Hosts: ${scan.host_count} | ${savedAt}`;
+            historySelect.appendChild(option);
+        }
+
+        historySelect.disabled= data.scans.length===0;
+        historyStatus.textContent=`Showing ${data.returned} saved scans.`;
+    }catch(error){
+        historyStatus.textContent=`Could not load history: ${error.message}`;
+    }finally{
+        loadHistoryButton.disabled=false;
+    }
+}
+loadHistoryButton.addEventListener("click", loadHistory);

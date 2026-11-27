@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Recon Workbench</title>
-    <script src="/static/app.js" defer></script>
+    <script src="/static/app.js?v=m3-history-1" defer></script>
 </head>
 <body>
     <h1>Recon Workbench</h1>
@@ -16,6 +16,23 @@
     <p id="file-info" role="status">No file selected.</p>
     <button id="upload-scan" type="button">Upload Scan</button>
     <p id="upload-status" role="status">Waiting for an upload.</p>
+    <section id="scan-history">
+    <h2>Saved scans</h2>
+
+    <button id="load-history" type="button">
+        Load saved scans
+    </button>
+
+    <label for="saved-scans">Saved scan:</label>
+
+    <select id="saved-scans" disabled>
+        <option value="">Load history first</option>
+    </select>
+
+    <p id="history-status" role="status">
+        History not loaded.
+    </p>
+</section>
     <section id="results-panel" hidden>
         <h2>Scan Results</h2>
         <table>

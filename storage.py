@@ -48,7 +48,43 @@ def save_scan(hosts):
         raise
     finally:
         connection.close()
+
+def list_scans(limit=20):
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    
+    try:
+        rows = connection.execute("""
+                                  select id, created_at, host_count
+                                  from scans
+                                  order by id desc
+                                  limit ?
+                                  """, (limit,)).fetchall()
+        return[dict(row) for row in rows]
+    finally:
+        connection.close()
         
+def get_scan(scan_id):
+    connection = sqlite3.connect(DB_PATH)
+    connection.row_factory = sqlite3.Row
+    
+    try:
+        row = connection.execute("""
+                                 select id, created_at, host_count, results_json
+                                 from scans
+                                 where id = ?
+                                 """, (scan_id,)).fetchone()
+        
+        if row is None:
+            return None
+        
+        scan = dict(row)
+        scan["hosts"] = json.loads(scan.pop("results_json"))
+        
+        return scan
+    finally:
+        connection.close()
+    
 if __name__ == "__main__":
     init_db()
     print(f"Database ready at {DB_PATH}")
