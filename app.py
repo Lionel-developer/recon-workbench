@@ -1,20 +1,21 @@
-from pathlib import Path
-
+# Standard library
 import sqlite3
 from contextlib import asynccontextmanager
-from fastapi.concurrency import run_in_threadpool
-from storage import init_db, save_scan, list_scans, get_scan
-
+from ipaddress import ip_address
 from json import JSONDecodeError
-from fastapi import Path as ApiPath
+from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request, Query
-from fastapi.staticfiles import StaticFiles
+# Third-party dependencies
 from defusedxml.ElementTree import fromstring, ParseError
 from defusedxml.common import DefusedXmlException
-from ipaddress import ip_address
+from fastapi import FastAPI, HTTPException, Request, Query
+from fastapi import Path as ApiPath
+from fastapi.concurrency import run_in_threadpool
+from fastapi.staticfiles import StaticFiles
 
-
+# Local modules
+from comparison import compare_addresses
+from storage import init_db, save_scan, list_scans, get_scan
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -154,11 +155,11 @@ async def import_scan(request: Request):
     hosts = extract_hosts(root)
     try:
         scan_id = await run_in_threadpool(save_scan, hosts)
-    except sqlite3.Error as Error:
+    except sqlite3.Error as error:
         raise HTTPException(
             status_code=503,
             detail="The scan could not be saved. Try again"
-        ) from Error
+        ) from error
         
     return {
         "status": "saved",
@@ -209,3 +210,46 @@ async def get_scan_details(
         )
 
     return scan
+@app.get("/api/compare")
+async def compare_scans(
+    
+    previous_id: int = Query(ge=1, le=2**63 - 1),
+    current_id: int = Query(ge=1, le=2**63 - 1)
+):
+    if previous_id == current_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Choose two different scans."
+        )
+    try:
+        previous_scan = await run_in_threadpool(
+            get_scan, previous_id
+        )
+        current_scan = await run_in_threadpool(
+            get_scan, current_id
+        )
+    except sqlite3.Error as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Could not retrieve saved scans."
+        ) from error
+    except JSONDecodeError as error:
+        raise HTTPException(
+            status_code=500,
+            detail="A saved scan contains unreadable data."
+        ) from error
+    if previous_scan is None or current_scan is None:
+        raise HTTPException(
+            status_code=404,
+            detail="One or both scans were not found."
+        )
+    differences = compare_addresses(
+        previous_scan["hosts"],
+        current_scan["hosts"]
+    )
+
+    return {
+        "previous_id": previous_id,
+        "current_id": current_id,
+        "addresses": differences
+    }

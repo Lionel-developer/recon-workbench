@@ -34,6 +34,40 @@
         History not loaded.
     </p>
 </section>
+<section id="comparison-panel">
+    <h2>Compare Scans</h2>
+
+    <label for="previous-scan">Previous scan:</label>
+    <select id="previous-scan" disabled>
+        <option value="">Load history first</option>
+    </select>
+
+    <label for="current-scan">Current scan:</label>
+    <select id="current-scan" disabled>
+        <option value="">Load history first</option>
+    </select>
+
+    <button id="compare-scans" type="button" disabled>
+        Compare Scans
+    </button>
+
+    <p id="comparison-status" role="status">
+        Waiting for comparison.
+    </p>
+
+    <div id="comparison-results" hidden>
+        <h3>Comparison Results</h3>
+
+        <h4>Newly observed addresses</h4>
+        <ul id="added-addresses"></ul>
+
+        <h4>No longer observed addresses</h4>
+        <ul id="removed-addresses"></ul>
+
+        <h4>Addresses in both reports</h4>
+        <ul id="unchanged-addresses"></ul>
+    </div>
+</section>
     <section id="results-panel" hidden>
         <h2>Scan Results</h2>
         <table>

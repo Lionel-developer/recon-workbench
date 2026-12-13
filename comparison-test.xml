@@ -1,0 +1,17 @@
+<nmaprun scanner="nmap">
+    <host>
+        <status state="up"/>
+        <address addr="10.10.10.10" addrtype="ipv4"/>
+        <ports>
+            <port protocol="tcp" portid="22">
+                <state state="open"/>
+                <service name="ssh" product="OpenSSH" version="9.7"/>
+            </port>
+        </ports>
+    </host>
+
+    <host>
+        <status state="up"/>
+        <address addr="192.0.2.30" addrtype="ipv4"/>
+    </host>
+</nmaprun>

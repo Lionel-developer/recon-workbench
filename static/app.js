@@ -215,3 +215,14 @@ async function openSavedScan(){
     }
 }
 openScanButton.addEventListener("click", openSavedScan)
+
+const previousScan = document.querySelector("#previous-scan")
+const currentScan = document.querySelector("#current-scan");
+const compareButton = document.querySelector("#compare-scans");
+const comparisonStatus = document.querySelector("#comparison-status")
+const comparisonResults = document.querySelector("#comparison-results");
+
+
+const addedAddresses = document.querySelector("#added-addresses")
+const removedAddresses = document.querySelector("#removed-addresses");
+const unchangedAddresses = document.querySelector("#unchanged-addresses");
