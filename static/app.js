@@ -124,8 +124,8 @@ const historyStatus = document.querySelector('#history-status')
 
 async function loadHistory(){
     loadHistoryButton.disabled=true;
-    historySelect.disabled=true;
-    historySelect.replaceChildren();
+    setLoadingState([historySelect, previousScan, currentScan]);
+    compareButton.disabled = true;
     historyStatus.textContent="Loading saved scans...";
 
     try {
@@ -139,27 +139,27 @@ async function loadHistory(){
                 `HTTP ${response.status}: ${data.detail || "History unavailable"}`
             );
         }
+        const items = data.scans.map(scan => ({
+            id: scan.id,
+            label: `#${scan.id} | ${new Date(scan.created_at).toLocaleString()}`
+        }));
 
-        const placeholder = document.createElement("option");
-        placeholder.value = "";
-        placeholder.textContent=data.scans.length>0
-        ? "Choose a saved scan"
-        : "No saved scans";
-
-        historySelect.appendChild(placeholder);
-        for(const scan of data.scans){
-            const option = document.createElement("option");
-            const savedAt = new Date(scan.created_at).toLocaleString();
-
-            option.value = String(scan.id);
-            option.textContent = `#${scan.id} | Hosts: ${scan.host_count} | ${savedAt}`;
-            historySelect.appendChild(option);
-        }
-
-        historySelect.disabled= data.scans.length===0;
+        populateSelect(
+            historySelect,
+            items,
+            "Choose a saved scan"
+        );
+        populateSelect(previousScan, items, "Choose a previous scan");
+        populateSelect(currentScan, items, "Choose a curret scan");
+        updateButtonState();
         historyStatus.textContent=`Showing ${data.returned} saved scans.`;
     }catch(error){
-        historyStatus.textContent=`Could not load history: ${error.message}`;
+        historySelect.replaceChildren(
+            new option("History unavailable", "")
+        );
+        historySelect.disabled = true;
+        historyStatus.textContent = 
+        `Could not load history: ${error.message}`;
     }finally{
         loadHistoryButton.disabled=false;
     }
@@ -226,3 +226,113 @@ const comparisonResults = document.querySelector("#comparison-results");
 const addedAddresses = document.querySelector("#added-addresses")
 const removedAddresses = document.querySelector("#removed-addresses");
 const unchangedAddresses = document.querySelector("#unchanged-addresses");
+
+function populateSelect(select, items, placeholderText){
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = items.length > 0
+        ? placeholderText
+        : "No records available";
+    select.appendChild(placeholder);
+
+    for (const item of items){
+        const option = document.createElement("option");
+
+        option.value = String(item.id);
+        option.textContent = item.label;
+        select.appendChild(option);
+    }
+    select.disabled = items.length === 0;
+}
+
+function setLoadingState(selects){
+    for(const select of selects){
+        select.disabled = true;
+        select.replaceChildren();
+
+        const placeholder = document.createElement("option");
+        placeholder.value = "";
+        placeholder.textContent = "Loading...";
+        select.appendChild(placeholder);
+    }
+}
+
+function setControlsDisabled(controls, disabled){
+    for(const control of controls){
+        control.disabled = disabled;
+    }
+}
+function renderList(container, values){
+    container.replaceChildren();
+    if(values.length === 0){
+        const item = document.createElement("li")
+        item.textContent = "None";
+        container.appendChild(item);
+        return;
+    }
+    for (const value of values){
+        const item = document.createElement("li");
+        item.textContent = value;
+        container.appendChild(item);
+    }
+}
+async function testLoadingState() {
+    const controls = [loadHistoryButton, previousScan, currentScan];
+    
+    setControlsDisabled(controls, true);
+    compareButton.disabled = true;
+    comparisonStatus.textContent = "Processing...";
+
+    try{
+    await new Promise(resolve => setTimeout(resolve, 3000));
+
+    comparisonStatus.textContent = "Processing complete."
+}catch(error){
+    comparisonStatus.textContent = `Error: ${error.message}`
+}finally {
+    setControlsDisabled(controls, false);
+    updateButtonState();
+}
+}
+compareButton.addEventListener("click", testLoadingState)
+function updateButtonState(){
+    const first = previousScan.value;
+    const second = currentScan.value;
+
+    if(!first || !second || first === second){
+        compareButton.disabled = true;
+    }else{
+        compareButton.disabled = false;
+    }
+}
+previousScan.addEventListener("change", updateButtonState);
+currentScan.addEventListener("change", updateButtonState);
+updateButtonState()
+
+function testRenderList(){
+    const list = document.createElement("ul");
+    renderList(list, ["Document A", "Document B"]);
+
+    console.assert(list.children.length === 2,
+        "Expected two entries"
+    );
+
+    renderList(list, []);
+
+    console.assert(
+        list.textContent == "None",
+        "expected empty state message"
+    );
+    renderList(list, ["Document C"]);
+
+    console.assert(
+        list.children.item.length === 1,
+        "previous entries were not cleared"
+    );
+    console.assert(
+        list.textContent == "<strong>Example</strong>",
+        "Content was not preserved as plain text"
+    )
+    console.log("Rendering tests finished.")
+}
